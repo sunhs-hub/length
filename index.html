@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>長度單位轉換大挑戰</title>
+    <style>
+        :root {
+            --primary: #0984e3;
+            --secondary: #74b9ff;
+            --success: #00b894;
+            --error: #d63031;
+            --bg: #f0f3f7;
+            --card: #ffffff;
+            --text: #2d3436;
+            --input-border: #dfe6e9;
+        }
+        body {
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: var(--bg);
+            color: var(--text);
+            user-select: none;
+        }
+        #game-container {
+            background: var(--card);
+            padding: 2rem;
+            border-radius: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 90%;
+            max-width: 420px;
+            position: relative;
+            overflow: hidden;
+        }
+        .progress-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 6px;
+            background: var(--primary);
+            transition: width 0.3s ease;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            font-weight: bold;
+            color: var(--secondary);
+        }
+        .question-area {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            min-height: 80px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            line-height: 1.4;
+        }
+        .q-main { font-size: 1.8rem; font-weight: bold; }
+
+        /* 輸入區域樣式 */
+        .answer-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+        .input-box {
+            min-width: 80px;
+            height: 60px;
+            background: #fff;
+            border: 3px solid var(--input-border);
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: var(--primary);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .input-box.active {
+            border-color: var(--primary);
+            background: #f1f7ff;
+            box-shadow: 0 0 10px rgba(9, 132, 227, 0.2);
+        }
+        .unit-label { font-size: 1.2rem; font-weight: bold; color: #636e72; }
+
+        /* 鍵盤樣式 */
+        .keypad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+        button {
+            padding: 15px;
+            font-size: 1.3rem;
+            border: none;
+            border-radius: 12px;
+            background: var(--bg);
+            color: var(--text);
+            cursor: pointer;
+            transition: all 0.1s;
+            font-weight: 600;
+        }
+        button:active { transform: scale(0.95); background: #e2e8f0; }
+        .btn-enter { background: var(--primary); color: white; grid-column: span 2; }
+        .btn-clear { 
+            background: #fab1a0; 
+            color: #d63031; 
+            font-size: 1.1rem;
+        }
+
+        /* 訊息層 */
+        #message-overlay {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255,255,255,0.96);
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 10;
+        }
+        .msg-icon { font-size: 4rem; margin-bottom: 1rem; }
+        .msg-text { font-size: 1.4rem; font-weight: bold; }
+
+        #result-screen { display: none; }
+        .score-circle {
+            width: 100px; height: 100px; border-radius: 50%;
+            background: var(--primary); color: white;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            margin: 1.5rem auto; font-size: 1.8rem; font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="progress" class="progress-bar"></div>
+    
+    <div id="quiz-screen">
+        <div class="header">
+            <span>第 <span id="current-idx">1</span> 題</span>
+            <span>得分: <span id="current-score">0</span></span>
+        </div>
+
+        <div class="question-area">
+            <div id="q-maintext" class="q-main">載入中...</div>
+        </div>
+
+        <div id="answer-area" class="answer-container"></div>
+        
+        <div class="keypad">
+            <button onclick="handleKey('1')">1</button>
+            <button onclick="handleKey('2')">2</button>
+            <button onclick="handleKey('3')">3</button>
+            <button onclick="handleKey('4')">4</button>
+            <button onclick="handleKey('5')">5</button>
+            <button onclick="handleKey('6')">6</button>
+            <button onclick="handleKey('7')">7</button>
+            <button onclick="handleKey('8')">8</button>
+            <button onclick="handleKey('9')">9</button>
+            <button class="btn-clear" onclick="handleKey('C')">清除</button>
+            <button onclick="handleKey('0')">0</button>
+            <button class="btn-enter" onclick="checkAnswer()">確認答案</button>
+        </div>
+    </div>
+
+    <div id="message-overlay">
+        <div id="msg-icon" class="msg-icon"></div>
+        <div id="msg-text" class="msg-text"></div>
+    </div>
+
+    <div id="result-screen">
+        <h2>🎉 挑戰完成</h2>
+        <div class="score-circle">
+            <span id="final-score">0</span>
+            <span style="font-size: 0.8rem; opacity: 0.8;">/ 10</span>
+        </div>
+        <p id="feedback-text"></p>
+        <button onclick="location.reload()" style="background: var(--primary); color: white; width: 100%;">重新開始</button>
+    </div>
+</div>
+
+<script>
+    const TOTAL_QUESTIONS = 10;
+    let questions = [];
+    let currentIdx = 0;
+    let score = 0;
+    let activeInputId = 'val1';
+    let isTransitioning = false;
+    let inputs = { val1: "", val2: "" };
+
+    function shuffle(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    function initGame() {
+        const usedValues = new Set();
+        
+        // 隨機分配題型：km/m 或 cm/mm
+        while(questions.length < TOTAL_QUESTIONS) {
+            const isKM = Math.random() > 0.5;
+            let totalVal;
+            let unitLarge, unitSmall, ratio;
+
+            if (isKM) {
+                // km 與 m (1:1000)
+                unitLarge = 'km';
+                unitSmall = 'm';
+                ratio = 1000;
+                // 加入易錯值或隨機值
+                const tricky = [1008, 3080, 5005, 1010, 2002, 12005];
+                totalVal = (Math.random() > 0.5 && tricky.length > 0) 
+                    ? tricky[Math.floor(Math.random() * tricky.length)]
+                    : Math.floor(Math.random() * 14001) + 1000;
+            } else {
+                // cm 與 mm (1:10)
+                unitLarge = 'cm';
+                unitSmall = 'mm';
+                ratio = 10;
+                totalVal = Math.floor(Math.random() * 191) + 10; // 10mm ~ 200mm
+            }
+
+            const key = `${unitLarge}_${totalVal}`;
+            if (!usedValues.has(key)) {
+                usedValues.add(key);
+                addQuestion(totalVal, unitLarge, unitSmall, ratio);
+            }
+        }
+        
+        shuffle(questions);
+        showQuestion();
+    }
+
+    function addQuestion(total, uL, uS, ratio) {
+        let valL = Math.floor(total / ratio);
+        let valS = total % ratio;
+        let type = Math.floor(Math.random() * 2);
+        
+        if (type === 0) {
+            questions.push({
+                type: 'toCompound',
+                qText: `${total} ${uS} 等於：`,
+                ans1: valL.toString(),
+                ans2: valS.toString(),
+                u1: uL,
+                u2: uS,
+                display: `${valL} ${uL} ${valS} ${uS}`,
+                ratio: ratio
+            });
+        } else {
+            questions.push({
+                type: 'toSingle',
+                qText: `${valL} ${uL} ${valS} ${uS} 等於：`,
+                ans1: total.toString(),
+                u1: uS,
+                display: `${total} ${uS}`,
+                ratio: ratio
+            });
+        }
+    }
+
+    function showQuestion() {
+        if (currentIdx >= TOTAL_QUESTIONS) {
+            showResult();
+            return;
+        }
+
+        const q = questions[currentIdx];
+        document.getElementById('current-idx').innerText = currentIdx + 1;
+        document.getElementById('q-maintext').innerText = q.qText;
+        document.getElementById('progress').style.width = `${(currentIdx / TOTAL_QUESTIONS) * 100}%`;
+        
+        inputs = { val1: "", val2: "" };
+        activeInputId = 'val1';
+        renderAnswerArea(q);
+        isTransitioning = false;
+    }
+
+    function renderAnswerArea(q) {
+        const area = document.getElementById('answer-area');
+        area.innerHTML = '';
+
+        if (q.type === 'toCompound') {
+            area.innerHTML = `
+                <div id="box-val1" class="input-box active" onclick="setActive('val1')"></div>
+                <div class="unit-label">${q.u1}</div>
+                <div id="box-val2" class="input-box" onclick="setActive('val2')"></div>
+                <div class="unit-label">${q.u2}</div>
+            `;
+        } else {
+            area.innerHTML = `
+                <div id="box-val1" class="input-box active" onclick="setActive('val1')" style="width: 180px;"></div>
+                <div class="unit-label">${q.u1}</div>
+            `;
+        }
+    }
+
+    function setActive(id) {
+        if (isTransitioning) return;
+        activeInputId = id;
+        document.querySelectorAll('.input-box').forEach(box => box.classList.remove('active'));
+        document.getElementById('box-' + id).classList.add('active');
+    }
+
+    function handleKey(key) {
+        if (isTransitioning) return;
+
+        if (key === 'C') {
+            inputs[activeInputId] = "";
+        } else {
+            const limit = (activeInputId === 'val2' || questions[currentIdx].type === 'toSingle') ? 6 : 3;
+            if (inputs[activeInputId].length < limit) {
+                inputs[activeInputId] += key;
+            }
+        }
+        updateDisplay();
+    }
+
+    function updateDisplay() {
+        document.getElementById('box-val1').innerText = inputs.val1;
+        const box2 = document.getElementById('box-val2');
+        if (box2) box2.innerText = inputs.val2;
+    }
+
+    function checkAnswer() {
+        if (isTransitioning) return;
+        const q = questions[currentIdx];
+        
+        if (inputs.val1 === "" && (q.type === 'toSingle' || (q.type === 'toCompound' && inputs.val2 === ""))) return;
+
+        isTransitioning = true;
+        let correct = false;
+        if (q.type === 'toCompound') {
+            correct = (parseInt(inputs.val1 || 0) === parseInt(q.ans1) && parseInt(inputs.val2 || 0) === parseInt(q.ans2));
+        } else {
+            correct = (parseInt(inputs.val1 || 0) === parseInt(q.ans1));
+        }
+
+        const overlay = document.getElementById('message-overlay');
+        const icon = document.getElementById('msg-icon');
+        const text = document.getElementById('msg-text');
+
+        if (correct) {
+            score++;
+            icon.innerText = "✅";
+            text.innerText = "正確！";
+            text.style.color = "var(--success)";
+            document.getElementById('current-score').innerText = score;
+        } else {
+            icon.innerText = "❌";
+            text.innerHTML = `不正確...<br><span style="font-size: 1.1rem; color: #666;">正確答案：${q.display}</span>`;
+            text.style.color = "var(--error)";
+        }
+
+        overlay.style.display = 'flex';
+
+        setTimeout(() => {
+            overlay.style.display = 'none';
+            currentIdx++;
+            showQuestion();
+        }, 2000);
+    }
+
+    function showResult() {
+        document.getElementById('quiz-screen').style.display = 'none';
+        document.getElementById('result-screen').style.display = 'block';
+        document.getElementById('final-score').innerText = score;
+        document.getElementById('progress').style.width = '100%';
+        
+        const feedback = document.getElementById('feedback-text');
+        if (score === 10) feedback.innerText = "太完美了！你是長度大師！";
+        else if (score >= 7) feedback.innerText = "表現優秀，繼續加油！";
+        else feedback.innerText = "再多練習幾次會更好喔！";
+    }
+
+    window.onload = initGame;
+</script>
+
+</body>
+</html>
